@@ -264,7 +264,10 @@ class _PetPageState extends State<PetPage> {
         }
         // Phone: while pointing things out the photo gets most of the room.
         final guiding = _step != _Step.done && _src != null;
-        final aspect = _src == null ? null : _src!.width / _src!.height;
+        final d = _drawing;
+        final aspect = !guiding && d != null && !_showPhoto
+            ? d.width / d.height
+            : (_src == null ? null : _src!.width / _src!.height);
         final maxH = c.maxHeight * (guiding ? 0.68 : 0.5);
         final h = aspect == null
             ? c.maxHeight * 0.45

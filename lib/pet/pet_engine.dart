@@ -601,11 +601,13 @@ Painting renderPet(PetAnalysis a, PetSettings s) {
   final w = a.width, h = a.height;
   final longSide = math.max(w, h).toDouble();
   final rng = math.Random(s.seed * 31 + 5);
-  final pen = longSide * 0.004 * s.lineWidth;
   final ex = s.exaggerate;
   final cx = a.noseX, cy = a.noseY, rx = a.noseRx, ry = a.noseRy;
   final nr = math.max(rx, ry);
   final strokes = <BrushStroke>[];
+
+  // crop origin, set once the outline is known
+  var ox = 0.0, oy = 0.0;
 
   // Lines are cut into short pieces (sharing their end points) so the view
   // can animate the pen moving along them.
@@ -615,9 +617,14 @@ Painting renderPet(PetAnalysis a, PetSettings s) {
     const piece = 24;
     for (var i0 = 0; i0 < m - 1; i0 += piece) {
       final i1 = math.min(m - 1, i0 + piece);
+      final seg = Float32List(2 * (i1 - i0 + 1));
+      for (var j = 0; j < seg.length; j += 2) {
+        seg[j] = pts[2 * i0 + j] - ox;
+        seg[j + 1] = pts[2 * i0 + j + 1] - oy;
+      }
       strokes.add(BrushStroke(
         kind: StrokeKind.line,
-        points: Float32List.fromList(pts.sublist(2 * i0, 2 * i1 + 2)),
+        points: seg,
         width: width,
         color: s.ink,
         opacity: 1,
@@ -655,19 +662,60 @@ Painting renderPet(PetAnalysis a, PetSettings s) {
   }
   final p = _resampleClosed(exag, longSide * 0.005);
   final m = p.length ~/ 2;
-  if (m >= 8) {
-    final margin = longSide * 0.01;
-    final onBorder = List<bool>.generate(m, (i) {
-      final x = p[2 * i], y = p[2 * i + 1];
-      return x < margin || y < margin || x > w - margin || y > h - margin;
-    });
-    final wp = List<double>.filled(p.length, 0);
-    for (var i = 0; i < m; i++) {
-      final (x, y) = warp(p[2 * i], p[2 * i + 1]);
-      wp[2 * i] = x;
-      wp[2 * i + 1] = y;
+  final margin = longSide * 0.01;
+  final onBorder = List<bool>.generate(m, (i) {
+    final x = p[2 * i], y = p[2 * i + 1];
+    return x < margin || y < margin || x > w - margin || y > h - margin;
+  });
+  final wp = List<double>.filled(p.length, 0);
+  for (var i = 0; i < m; i++) {
+    final (x, y) = warp(p[2 * i], p[2 * i + 1]);
+    wp[2 * i] = x;
+    wp[2 * i + 1] = y;
+  }
+  final k = (1.0 + 0.7 * ex * math.max(0.0, 1 - nr / (0.14 * longSide))) * s.noseSize;
+  final (ncx, ncy) = warp(cx, cy);
+
+  // Crop the paper to the pet: some air around it, except where the pet
+  // runs off the photo – there the line runs off the paper too.
+  var x0 = ncx - rx * k, x1 = ncx + rx * k;
+  var y0 = ncy - ry * k, y1 = ncy + ry * k;
+  var offL = false, offR = false, offT = false, offB = false;
+  for (var i = 0; i < m; i++) {
+    final x = wp[2 * i], y = wp[2 * i + 1];
+    x0 = math.min(x0, x);
+    x1 = math.max(x1, x);
+    y0 = math.min(y0, y);
+    y1 = math.max(y1, y);
+    if (onBorder[i]) {
+      final px = p[2 * i], py = p[2 * i + 1];
+      if (px < margin) offL = true;
+      if (px > w - margin) offR = true;
+      if (py < margin) offT = true;
+      if (py > h - margin) offB = true;
     }
-    final wob = _wobble(m, longSide * 0.0015, rng, 7);
+  }
+  if (m < 8) {
+    x0 = 0;
+    y0 = 0;
+    x1 = w.toDouble();
+    y1 = h.toDouble();
+  }
+  final air = 0.14 * math.max(x1 - x0, y1 - y0);
+  final cut = 0.01 * math.max(x1 - x0, y1 - y0);
+  x0 = offL ? x0 + cut : x0 - air;
+  x1 = offR ? x1 - cut : x1 + air;
+  y0 = offT ? y0 + cut : y0 - air;
+  y1 = offB ? y1 - cut : y1 + air;
+  ox = x0;
+  oy = y0;
+  final pw = math.max(8, (x1 - x0).round()), ph = math.max(8, (y1 - y0).round());
+  final paperSide = math.max(pw, ph).toDouble();
+  final pen = paperSide * 0.0055 * s.lineWidth;
+
+  // 1. outline
+  if (m >= 8) {
+    final wob = _wobble(m, paperSide * 0.002, rng, 7);
     final q = List<double>.filled(p.length, 0);
     for (var i = 0; i < m; i++) {
       final a0 = (i - 1 + m) % m, a1 = (i + 1) % m;
@@ -685,8 +733,8 @@ Painting renderPet(PetAnalysis a, PetSettings s) {
       // leave the line open where the pet runs off the picture
       final st = onBorder.indexOf(true);
       var seg = <double>[];
-      for (var k = 0; k <= m; k++) {
-        final i = (st + k) % m;
+      for (var j = 0; j <= m; j++) {
+        final i = (st + j) % m;
         if (onBorder[i]) {
           if (seg.length > 6) line(seg, pen, 0);
           seg = <double>[];
@@ -701,8 +749,6 @@ Painting renderPet(PetAnalysis a, PetSettings s) {
   }
 
   // 2. nose: big ballpoint scribble
-  final k = (1.0 + 0.7 * ex * math.max(0.0, 1 - nr / (0.14 * longSide))) * s.noseSize;
-  final (ncx, ncy) = warp(cx, cy);
   line(_scribble(ncx, ncy, rx * k, ry * k, rng, pen), pen * 0.5, 1);
   final noseBottom = ncy + ry * k;
 
@@ -779,12 +825,12 @@ Painting renderPet(PetAnalysis a, PetSettings s) {
   }
 
   return Painting(
-    width: w,
-    height: h,
+    width: pw,
+    height: ph,
     paperColor: s.paper,
     strokes: strokes,
-    focusX: cx / w,
-    focusY: cy / h,
+    focusX: (ncx - ox) / pw,
+    focusY: (ncy - oy) / ph,
   );
 }
 
