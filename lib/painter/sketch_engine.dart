@@ -641,6 +641,14 @@ _Gmm _fit(List<List<double>> x, int k, math.Random rng) {
   return _Gmm(cent, v, wt);
 }
 
+/// Fits a small colour model (k isotropic Gaussians) to [x] and returns its
+/// negative log-likelihood function. Used by other engines.
+double Function(double, double, double) fitColorModel(
+    List<List<double>> x, int k, math.Random rng) {
+  final m = _fit(x, k, rng);
+  return m.nll;
+}
+
 /// Subject segmentation around the focal point: colour models for subject
 /// and background (opponent colour space), compared and refined 3×, with a
 /// spatial prior, thin-bridge removal and gap closing.

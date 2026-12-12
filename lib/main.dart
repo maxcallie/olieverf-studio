@@ -12,6 +12,7 @@ import 'painter/painter_engine.dart';
 import 'painter/painting_view.dart';
 import 'painter/stroke_render.dart';
 import 'painter/svg_export.dart';
+import 'pet/pet_page.dart';
 import 'save/save.dart';
 
 void main() => runApp(const OlieverfApp());
@@ -37,7 +38,46 @@ class OlieverfApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: const Color(0xFFF4EFE6),
       ),
-      home: const StudioPage(),
+      home: const HomeShell(),
+    );
+  }
+}
+
+/// Two separate tools: the painting studio and the pet caricature.
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _tab,
+        children: const [StudioPage(), PetPage()],
+      ),
+      bottomNavigationBar: NavigationBar(
+        height: 64,
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.brush_outlined),
+            selectedIcon: Icon(Icons.brush),
+            label: 'Schilderij',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.pets_outlined),
+            selectedIcon: Icon(Icons.pets),
+            label: 'Huisdier',
+          ),
+        ],
+      ),
     );
   }
 }
