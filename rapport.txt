@@ -1,0 +1,5 @@
+OK  iphone: foto gekozen; svg schilderij_1797082115782.svg 6.6 MB; huisdier huisdier_1797082139976.svg 45 lijnstukken
+FOUT desktop: foto gekozen; svg schilderij_1797082179698.svg 6.6 MB; FOUT: page.waitForEvent: Timeout 15000ms exceeded while waiting for event "filechooser"
+=========================== logs ===========================
+waiting for event "filechooser"
+============================================================
